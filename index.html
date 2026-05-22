@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zombie vs Feroses: Math Defense</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+        }
+        .font-game {
+            font-family: 'Fredoka One', cursive;
+        }
+        /* Custom scrollbar for instructions */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1a202c;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4a5568;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-white min-h-screen flex flex-col justify-between overflow-x-hidden select-none">
+
+    <!-- Sound & Music Controller (Web Audio API Synthesizer) -->
+    <script>
+        // Web Audio API Synthesizer for Retro Game Sounds
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+
+            if (type === 'click') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(400, now);
+                osc.frequency.exponentialRampToValueAtTime(800, now + 0.1);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            } else if (type === 'correct') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(523.25, now); // C5
+                osc.frequency.setValueAtTime(659.25, now + 0.1); // E5
+                osc.frequency.setValueAtTime(783.99, now + 0.2); // G5
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+                osc.start(now);
+                osc.stop(now + 0.4);
+            } else if (type === 'wrong') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.linearRampToValueAtTime(80, now + 0.3);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else if (type === 'shoot') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.exponentialRampToValueAtTime(150, now + 0.15);
+                gain.gain.setValueAtTime(0.05, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } else if (type === 'plant') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(200, now);
+                osc.frequency.exponentialRampToValueAtTime(400, now + 0.2);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            } else if (type === 'zombie_die') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(100, now);
+                osc.frequency.linearRampToValueAtTime(40, now + 0.5);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            } else if (type === 'gameover') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.linearRampToValueAtTime(50, now + 1.5);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 1.5);
+                osc.start(now);
+                osc.stop(now + 1.5);
+            } else if (type === 'sun') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, now);
+                osc.frequency.exponentialRampToValueAtTime(1200, now + 0.15);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            }
+        }
+    </script>
+
+    <!-- Header / Navbar -->
+    <header class="bg-slate-900 border-b border-slate-800 py-3 px-6 flex justify-between items-center shadow-lg">
+        <div class="flex items-center space-x-3">
+            <span class="text-3xl">🌱</span>
+            <div>
+                <h1 class="font-game text-xl tracking-wider text-emerald-400">FEROSES <span class="text-white text-xs font-normal">vs</span> ZOMBIE</h1>
+                <p class="text-[10px] text-slate-400">Eksperimen Matematika Penghancur Zombie</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-4">
+            <button onclick="toggleMusic()" class="text-sm bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 transition">
+                🔊 Musik: <span id="music-status">OFF</span>
+            </button>
+            <button onclick="openTutorial()" class="text-sm bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 rounded-lg font-bold transition">
+                Bantuan
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-grow flex flex-col items-center justify-center p-4">
+        
+        <!-- START SCREEN -->
+        <div id="start-screen" class="max-w-xl w-full bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl text-center space-y-6">
+            <div class="space-y-2">
+                <span class="text-6xl block animate-bounce">🧟‍♂️ VS 🧬</span>
+                <h2 class="font-game text-4xl text-emerald-400 tracking-wide">ZOMBIE vs FEROSES</h2>
+                <p class="text-slate-300 text-sm leading-relaxed">
+                    Di masa depan, zombie menyerang kota dan menghancurkan semua sekolah! Beruntung, laboratorium botani matematika berhasil menciptakan <strong class="text-emerald-300">Feroses</strong>—tanaman super berkekuatan logika angka.
+                </p>
+            </div>
+
+            <!-- Story Points -->
+            <div class="grid grid-cols-3 gap-3 text-xs bg-slate-950 p-4 rounded-xl border border-slate-800">
+                <div class="flex flex-col items-center space-y-1">
+                    <span class="text-2xl">📐</span>
+                    <span class="font-bold text-emerald-400">RUMUS</span>
+                    <span class="text-slate-400 text-[10px]">Tanam Feroses di lajur pertahanan</span>
+                </div>
+                <div class="flex flex-col items-center space-y-1">
+                    <span class="text-2xl">🧠</span>
+                    <span class="font-bold text-emerald-400">LOGIKA</span>
+                    <span class="text-slate-400 text-[10px]">Pilih pertahanan paling tepat</span>
+                </div>
+                <div class="flex flex-col items-center space-y-1">
+                    <span class="text-2xl">🎯</span>
+                    <span class="font-bold text-emerald-400">STRATEGI</span>
+                    <span class="text-slate-400 text-[10px]">Jawab soal math untuk serangan super</span>
+                </div>
+            </div>
+
+            <!-- Level Selection -->
+            <div class="space-y-2">
+                <label class="block text-xs font-bold text-slate-400 uppercase tracking-widest">Pilih Tingkat Matematika</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <button onclick="selectDifficulty('easy')" id="btn-easy" class="difficulty-btn py-2 px-3 rounded-lg border border-emerald-500 bg-emerald-950/40 text-emerald-300 hover:bg-emerald-900/30 transition text-sm font-bold">
+                        Mudah (+ / -)
+                    </button>
+                    <button onclick="selectDifficulty('medium')" id="btn-medium" class="difficulty-btn py-2 px-3 rounded-lg border border-slate-700 hover:bg-slate-800 transition text-sm">
+                        Sedang (× / +)
+                    </button>
+                    <button onclick="selectDifficulty('hard')" id="btn-hard" class="difficulty-btn py-2 px-3 rounded-lg border border-slate-700 hover:bg-slate-800 transition text-sm">
+                        Aljabar Logika
+                    </button>
+                </div>
+            </div>
+
+            <button onclick="startGame()" class="w-full py-4 bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-game text-xl tracking-wide rounded-xl shadow-lg shadow-emerald-500/20 transition transform">
+                MULAI PERTAHANAN!
+            </button>
+        </div>
+
+        <!-- GAMEPLAY SCREEN -->
+        <div id="game-screen" class="hidden w-full max-w-5xl flex flex-col space-y-4">
+            
+            <!-- HUD & Status Bar -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-center bg-slate-900 border border-slate-800 p-4 rounded-xl shadow-md">
+                
+                <!-- Math Points (Currency) -->
+                <div class="flex items-center space-x-3 bg-slate-950 px-4 py-2 rounded-lg border border-slate-800 justify-center md:justify-start">
+                    <span class="text-2xl animate-pulse">💡</span>
+                    <div>
+                        <p class="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Energi Math</p>
+                        <p id="math-points" class="font-game text-xl text-yellow-400">150</p>
+                    </div>
+                </div>
+
+                <!-- Active Equation Board (Target Zombie) -->
+                <div class="col-span-1 md:col-span-2 flex items-center justify-between bg-indigo-950/40 border border-indigo-500/30 px-4 py-2 rounded-lg">
+                    <div class="flex items-center space-x-2">
+                        <span class="text-xl">🎯</span>
+                        <div class="text-left">
+                            <p class="text-[9px] text-indigo-300 uppercase tracking-wider font-bold">Serangan Super (Ketik & Enter)</p>
+                            <div id="current-problem-display" class="font-game text-lg text-indigo-200">Menunggu Zombie...</div>
+                        </div>
+                    </div>
+                    <!-- Form Input Math -->
+                    <div class="flex items-center space-x-2">
+                        <input type="number" id="math-input" placeholder="?" class="w-20 bg-slate-950 text-white font-game text-lg text-center py-1 rounded border border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-400" disabled>
+                        <button onclick="submitMathAnswer()" class="bg-indigo-600 hover:bg-indigo-500 text-xs font-bold px-3 py-2 rounded transition">SOLVE</button>
+                    </div>
+                </div>
+
+                <!-- Wave & Score Indicator -->
+                <div class="flex justify-around bg-slate-950 px-4 py-2 rounded-lg border border-slate-800 text-center">
+                    <div>
+                        <p class="text-[10px] text-slate-400 uppercase font-bold">WAVE</p>
+                        <p id="wave-display" class="font-game text-lg text-emerald-400">1</p>
+                    </div>
+                    <div class="border-l border-slate-800 h-8 self-center"></div>
+                    <div>
+                        <p class="text-[10px] text-slate-400 uppercase font-bold">SKOR</p>
+                        <p id="score-display" class="font-game text-lg text-cyan-400">0</p>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Main Layout: Sidebar Seeds & Game Arena -->
+            <div class="flex flex-col lg:flex-row gap-4">
+                
+                <!-- SEED SELECTION (Left sidebar) -->
+                <div class="lg:w-1/5 bg-slate-900 border border-slate-800 p-4 rounded-xl flex lg:flex-col gap-3 overflow-x-auto lg:overflow-x-visible">
+                    <h3 class="hidden lg:block text-xs font-bold text-slate-400 tracking-wider mb-2 text-center">BENIH FEROSES</h3>
+                    
+                    <!-- Card Feros Tambah -->
+                    <div onclick="selectSeed('tambah')" id="seed-tambah" class="seed-card flex-shrink-0 flex items-center lg:justify-between p-2.5 rounded-lg border border-emerald-500/40 bg-emerald-950/20 cursor-pointer hover:bg-emerald-950/40 transition w-36 lg:w-full space-x-2 lg:space-x-0">
+                        <div class="flex items-center space-x-2">
+                            <div class="bg-emerald-500/20 p-1.5 rounded text-lg">➕</div>
+                            <div class="text-left">
+                                <p class="text-xs font-bold text-emerald-300">Feros Tambah</p>
+                                <p class="text-[9px] text-slate-400">Produksi Energi</p>
+                            </div>
+                        </div>
+                        <span class="font-game text-xs text-yellow-400 bg-slate-950 px-1.5 py-0.5 rounded ml-auto lg:ml-0">50</span>
+                    </div>
+
+                    <!-- Card Feros Kurang -->
+                    <div onclick="selectSeed('kurang')" id="seed-kurang" class="seed-card flex-shrink-0 flex items-center lg:justify-between p-2.5 rounded-lg border border-slate-800 bg-slate-950 cursor-pointer hover:bg-slate-900 transition w-36 lg:w-full space-x-2 lg:space-x-0">
+                        <div class="flex items-center space-x-2">
+                            <div class="bg-blue-500/20 p-1.5 rounded text-lg">➖</div>
+                            <div class="text-left">
+                                <p class="text-xs font-bold text-slate-300">Feros Kurang</p>
+                                <p class="text-[9px] text-slate-400">Tembakan Lambat</p>
+                            </div>
+                        </div>
+                        <span class="font-game text-xs text-yellow-400 bg-slate-950 px-1.5 py-0.5 rounded ml-auto lg:ml-0">100</span>
+                    </div>
+
+                    <!-- Card Feros Logika -->
+                    <div onclick="selectSeed('logika')" id="seed-logika" class="seed-card flex-shrink-0 flex items-center lg:justify-between p-2.5 rounded-lg border border-slate-800 bg-slate-950 cursor-pointer hover:bg-slate-900 transition w-36 lg:w-full space-x-2 lg:space-x-0">
+                        <div class="flex items-center space-x-2">
+                            <div class="bg-orange-500/20 p-1.5 rounded text-lg">🛡️</div>
+                            <div class="text-left">
+                                <p class="text-xs font-bold text-slate-300">Feros Logika</p>
+                                <p class="text-[9px] text-slate-400">Tembok Kokoh</p>
+                            </div>
+                        </div>
+                        <span class="font-game text-xs text-yellow-400 bg-slate-950 px-1.5 py-0.5 rounded ml-auto lg:ml-0">50</span>
+                    </div>
+
+                    <!-- Card Feros Kali -->
+                    <div onclick="selectSeed('kali')" id="seed-kali" class="seed-card flex-shrink-0 flex items-center lg:justify-between p-2.5 rounded-lg border border-slate-800 bg-slate-950 cursor-pointer hover:bg-slate-900 transition w-36 lg:w-full space-x-2 lg:space-x-0">
+                        <div class="flex items-center space-x-2">
+                            <div class="bg-rose-500/20 p-1.5 rounded text-lg">✖️</div>
+                            <div class="text-left">
+                                <p class="text-xs font-bold text-slate-300">Feros Kali</p>
+                                <p class="text-[9px] text-slate-400">Tembakan Cepat</p>
+                            </div>
+                        </div>
+                        <span class="font-game text-xs text-yellow-400 bg-slate-950 px-1.5 py-0.5 rounded ml-auto lg:ml-0">150</span>
+                    </div>
+
+                    <div class="hidden lg:block border-t border-slate-800 my-2"></div>
+
+                    <!-- Selected Indicator info -->
+                    <div class="hidden lg:block bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-center">
+                        <p class="text-[10px] text-slate-500 uppercase font-bold">Pilihan Aktif</p>
+                        <p id="selected-plant-indicator" class="text-sm font-bold text-emerald-400 mt-1">Feros Tambah</p>
+                    </div>
+
+                    <!-- Shovel Mode -->
+                    <button onclick="toggleShovel()" id="shovel-btn" class="flex-shrink-0 w-12 h-12 lg:w-full lg:h-auto py-2 bg-slate-800 border border-slate-700 hover:bg-slate-700 rounded-lg font-bold text-sm transition flex items-center justify-center space-x-2">
+                        <span>🧹</span> <span class="hidden lg:inline">Sekop (Hapus)</span>
+                    </button>
+                </div>
+
+                <!-- THE FIELD / ARENA (5 rows, 9 columns) -->
+                <div class="lg:w-4/5 flex flex-col space-y-2">
+                    <div class="relative bg-gradient-to-b from-emerald-950/80 to-slate-900 border-2 border-slate-700 rounded-xl overflow-hidden p-2 shadow-inner">
+                        <!-- Lawnmower Trigger Zones (Danger Left Edge) -->
+                        <div class="absolute left-0 top-0 bottom-0 w-2 bg-rose-600/30 z-10 animate-pulse"></div>
+
+                        <!-- Grid -->
+                        <div id="defense-grid" class="grid grid-rows-5 gap-1.5 relative z-20">
+                            <!-- Rows will be dynamically injected here to manage grid coordinates seamlessly -->
+                        </div>
+                        
+                        <!-- Floating Energy Area -->
+                        <div id="energy-overlay" class="absolute inset-0 pointer-events-none z-30"></div>
+                        
+                        <!-- Projectiles & Zombies visual placement container -->
+                        <div id="sprites-overlay" class="absolute inset-0 pointer-events-none z-20"></div>
+                    </div>
+
+                    <!-- Interactive Tips and Controls Helper -->
+                    <div class="flex flex-col sm:flex-row justify-between items-center bg-slate-900 border border-slate-800 p-3 rounded-xl text-xs text-slate-400 gap-2">
+                        <div class="flex items-center space-x-2">
+                            <span class="bg-slate-950 px-2 py-1 rounded text-yellow-400 font-bold">TIPS</span>
+                            <span>Klik energi 💡 yang berjatuhan untuk mengumpulkan Math Points lebih cepat!</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span>Target Terdekat:</span>
+                            <span id="target-info-tag" class="text-indigo-400 font-bold">Tidak ada zombie</span>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- GAME OVER / WIN MODAL -->
+        <div id="game-over-modal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-8 max-w-md w-full text-center space-y-6 shadow-2xl">
+                <div>
+                    <span id="modal-emoji" class="text-6xl block">💀</span>
+                    <h2 id="modal-title" class="font-game text-3xl text-red-500 mt-4">KOTA HANCUR!</h2>
+                    <p id="modal-desc" class="text-slate-300 text-sm mt-2 leading-relaxed">Pertahanan Feroses bobol. Zombie menguasai seluruh distrik pendidikan.</p>
+                </div>
+
+                <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 grid grid-cols-2 gap-4">
+                    <div>
+                        <p class="text-xs text-slate-500 uppercase font-bold">Skor Akhir</p>
+                        <p id="modal-score" class="font-game text-2xl text-cyan-400">0</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500 uppercase font-bold">Wave Terakhir</p>
+                        <p id="modal-wave" class="font-game text-2xl text-emerald-400">1</p>
+                    </div>
+                </div>
+
+                <div class="flex gap-3">
+                    <button onclick="restartGame()" class="flex-1 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-game text-md rounded-xl transition">
+                        Main Lagi
+                    </button>
+                    <button onclick="backToMenu()" class="flex-1 py-3 bg-slate-800 hover:bg-slate-700 text-white font-game text-md rounded-xl transition">
+                        Menu Utama
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- TUTORIAL / BANTUAN MODAL -->
+        <div id="tutorial-modal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-lg w-full space-y-4 shadow-2xl max-h-[85vh] overflow-y-auto">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                    <h3 class="font-game text-xl text-emerald-400">Panduan Lab Matematika Feroses</h3>
+                    <button onclick="closeTutorial()" class="text-slate-400 hover:text-white text-xl">✕</button>
+                </div>
+                
+                <div class="space-y-4 text-sm text-slate-300">
+                    <div class="space-y-1">
+                        <h4 class="font-bold text-white text-emerald-300">1. Kumpulkan Energi Math (💡)</h4>
+                        <p class="text-xs">Dapatkan energi dari langit atau tanam <strong class="text-yellow-400">Feros Tambah (+)</strong>. Gunakan energi ini untuk membeli tanaman pelindung lainnya.</p>
+                    </div>
+                    <div class="space-y-1">
+                        <h4 class="font-bold text-white text-emerald-300">2. Tempatkan Feroses di Grid</h4>
+                        <p class="text-xs">Klik salah satu kartu benih di sebelah kiri, lalu klik kotak grid hijau di arena untuk menanamnya. Gunakan <strong class="text-orange-400">Feros Logika (Shield)</strong> untuk menahan zombie.</p>
+                    </div>
+                    <div class="space-y-1">
+                        <h4 class="font-bold text-white text-emerald-300">3. Gunakan Serangan Super Matematika</h4>
+                        <p class="text-xs">Setiap zombie membawa papan soal matematika. Ketika zombie mendekat, ketik jawaban dari soal zombie tersebut pada panel input di atas dan tekan <kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-white text-[10px]">Enter</kbd> untuk menembakkan laser super ber-damage tinggi!</p>
+                    </div>
+                    
+                    <div class="bg-slate-950 p-3 rounded-lg border border-slate-800 space-y-2">
+                        <h5 class="text-xs font-bold text-white">Daftar Karakter Feroses:</h5>
+                        <ul class="text-xs space-y-2">
+                            <li>🟢 <strong class="text-emerald-300">Feros Tambah (+)</strong>: Tidak menyerang, memproduksi energi (+50) secara periodik.</li>
+                            <li>🔵 <strong class="text-blue-300">Feros Kurang (-)</strong>: Menembakkan proyektil dingin yang melambatkan gerakan zombie.</li>
+                            <li>🟠 <strong class="text-orange-300">Feros Logika (🛡️)</strong>: Memiliki pertahanan super tebal untuk menahan gigitan zombie.</li>
+                            <li>🔴 <strong class="text-rose-300">Feros Kali (✖️)</strong>: Menyerang dengan proyektil cepat ber-damage tinggi.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <button onclick="closeTutorial()" class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 font-bold rounded-lg transition">
+                    Saya Mengerti!
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-slate-950 border-t border-slate-900 py-3 text-center text-[10px] text-slate-500">
+        &copy; 2026 Feroses vs Zombie - Math Defense Edition. Dibuat dengan kekuatan Logika & Matematika.
+    </footer>
+
+    <!-- GAME ENGINE CODE -->
+    <script>
+        // Game States & Variables
+        let difficulty = 'easy';
+        let mathPoints = 150;
+        let score = 0;
+        let wave = 1;
+        let selectedSeed = 'tambah';
+        let shovelMode = false;
+        let isPlaying = false;
+        
+        let grid = []; // 5 rows x 9 columns. Grid items: { row, col, plant: null }
+        let zombies = []; // List of active zombies
+        let projectiles = []; // Active plants bullets
+        let logicFires = []; // Visual triggers for direct answers
+        let suns = []; // Floating energy drops
+        
+        let gameInterval = null;
+        let spawnInterval = null;
+        let sunInterval = null;
+        let targetZombie = null; // The zombie currently locked for mathematical input
+
+        const rowCount = 5;
+        const colCount = 9;
+
+        // Sound music background node references
+        let bgOscillator = null;
+        let bgGain = null;
+        let musicPlaying = false;
+
+        const plantStats = {
+            tambah: { cost: 50, hp: 100, label: 'Feros Tambah', icon: '➕', color: 'text-emerald-400' },
+            kurang: { cost: 100, hp: 150, rate: 2000, label: 'Feros Kurang', icon: '➖', color: 'text-blue-400' },
+            logika: { cost: 50, hp: 600, label: 'Feros Logika', icon: '🛡️', color: 'text-orange-400' },
+            kali: { cost: 150, hp: 150, rate: 1200, label: 'Feros Kali', icon: '✖️', color: 'text-rose-400' }
+        };
+
+        // Initialize grid element on start
+        function initGridHTML() {
+            const container = document.getElementById('defense-grid');
+            container.innerHTML = '';
+            grid = [];
+
+            for (let r = 0; r < rowCount; r++) {
+                // Create a row container
+                const rowDiv = document.createElement('div');
+                rowDiv.className = 'grid grid-cols-9 gap-1.5 h-16 sm:h-20';
+                
+                for (let c = 0; c < colCount; c++) {
+                    const cellId = `cell-${r}-${c}`;
+                    const cell = document.createElement('div');
+                    cell.id = cellId;
+                    // Alternating lawn patterns
+                    const isEven = (r + c) % 2 === 0;
+                    const bgClass = isEven ? 'bg-emerald-900/20' : 'bg-emerald-950/30';
+                    cell.className = `${bgClass} border border-emerald-800/20 rounded relative flex items-center justify-center cursor-pointer transition hover:border-emerald-500/50`;
+                    
+                    // Click handler to plant/shovel
+                    cell.setAttribute('onclick', `handleCellClick(${r}, ${c})`);
+                    
+                    rowDiv.appendChild(cell);
+                    
+                    grid.push({
+                        row: r,
+                        col: c,
+                        plant: null,
+                        lastAction: 0 // to manage cooldown or spawning
+                    });
+                }
+                container.appendChild(rowDiv);
+            }
+        }
+
+        function selectDifficulty(diff) {
+            playSound('click');
+            difficulty = diff;
+            
+            // UI Toggle Button style updates
+            document.querySelectorAll('.difficulty-btn').forEach(btn => {
+                btn.className = 'difficulty-btn py-2 px-3 rounded-lg border border-slate-700 hover:bg-slate-800 transition text-sm';
+            });
+            const activeBtn = document.getElementById(`btn-${diff}`);
+            activeBtn.className = 'difficulty-btn py-2 px-3 rounded-lg border border-emerald-500 bg-emerald-950/40 text-emerald-300 hover:bg-emerald-900/30 transition text-sm font-bold';
+        }
+
+        function selectSeed(type) {
+            playSound('click');
+            shovelMode = false;
+            selectedSeed = type;
+            document.getElementById('shovel-btn').classList.remove('bg-red-900', 'border-red-500');
+            document.getElementById('shovel-btn').classList.add('bg-slate-800', 'border-slate-700');
+
+            // Set borders active
+            document.querySelectorAll('.seed-card').forEach(card => {
+                card.className = 'seed-card flex-shrink-0 flex items-center lg:justify-between p-2.5 rounded-lg border border-slate-800 bg-slate-950 cursor-pointer hover:bg-slate-900 transition w-36 lg:w-full space-x-2 lg:space-x-0';
+            });
+            
+            const activeCard = document.getElementById(`seed-${type}`);
+            if (activeCard) {
+                activeCard.className = 'seed-card flex-shrink-0 flex items-center lg:justify-between p-2.5 rounded-lg border border-emerald-500/50 bg-emerald-950/30 cursor-pointer w-36 lg:w-full space-x-2 lg:space-x-0';
+            }
+            
+            document.getElementById('selected-plant-indicator').textContent = plantStats[type].label;
+            document.getElementById('selected-plant-indicator').className = `text-sm font-bold ${plantStats[type].color} mt-1`;
+        }
+
+        function toggleShovel() {
+            playSound('click');
+            shovelMode = !shovelMode;
+            if (shovelMode) {
+                document.getElementById('shovel-btn').classList.remove('bg-slate-800', 'border-slate-700');
+                document.getElementById('shovel-btn').classList.add('bg-red-900', 'border-red-500');
+                document.getElementById('selected-plant-indicator').textContent = "🧹 Sekop Tanaman";
+                document.getElementById('selected-plant-indicator').className = "text-sm font-bold text-red-400 mt-1";
+            } else {
+                selectSeed(selectedSeed);
+            }
+        }
+
+        function startGame() {
+            playSound('click');
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            
+            // Set stats
+            mathPoints = 150;
+            score = 0;
+            wave = 1;
+            zombies = [];
+            projectiles = [];
+            suns = [];
+            isPlaying = true;
+            
+            updateHUD();
+            initGridHTML();
+            
+            // Start loops
+            gameInterval = setInterval(gameTick, 100);
+            spawnInterval = setInterval(spawnZombieWave, 12000); // Spawn wave every 12 seconds
+            sunInterval = setInterval(spawnSkySun, 8000); // Sky drop suns
+            
+            // Primary audio prompt
+            if (!musicPlaying) {
+                startMusic();
+            }
+
+            // Target lock initialization
+            document.getElementById('math-input').disabled = false;
+            document.getElementById('math-input').focus();
+            
+            // Spawn initial zombie after 3 seconds
+            setTimeout(() => {
+                if (isPlaying) spawnSingleZombie();
+            }, 3000);
+        }
+
+        function gameTick() {
+            if (!isPlaying) return;
+
+            updateZombies();
+            updateProjectiles();
+            updateSuns();
+            plantActionLogic();
+            drawOverlaySprites();
+            autoLockTargetZombie();
+        }
+
+        function updateHUD() {
+            document.getElementById('math-points').textContent = mathPoints;
+            document.getElementById('score-display').textContent = score;
+            document.getElementById('wave-display').textContent = wave;
+        }
+
+        // Logic placement
+        function handleCellClick(row, col) {
+            const gridCell = grid.find(g => g.row === row && g.col === col);
+            if (!gridCell) return;
+
+            const cellElement = document.getElementById(`cell-${row}-${col}`);
+
+            if (shovelMode) {
+                if (gridCell.plant) {
+                    playSound('plant');
+                    gridCell.plant = null;
+                    cellElement.innerHTML = '';
+                }
+                return;
+            }
+
+            // Planting process
+            if (gridCell.plant) {
+                // Space occupied
+                return;
+            }
+
+            const plantCost = plantStats[selectedSeed].cost;
+            if (mathPoints >= plantCost) {
+                mathPoints -= plantCost;
+                updateHUD();
+                playSound('plant');
+
+                gridCell.plant = {
+                    type: selectedSeed,
+                    hp: plantStats[selectedSeed].hp,
+                    lastFired: Date.now(),
+                    placedAt: Date.now()
+                };
+
+                // Render plant character
+                renderPlantInCell(row, col, selectedSeed);
+            } else {
+                // Visual warning
+                cellElement.classList.add('border-red-500');
+                setTimeout(() => cellElement.classList.remove('border-red-500'), 500);
+                playSound('wrong');
+            }
+        }
+
+        function renderPlantInCell(row, col, type) {
+            const cellElement = document.getElementById(`cell-${row}-${col}`);
+            const stats = plantStats[type];
+            let hpPercentage = 100;
+            
+            cellElement.innerHTML = `
+                <div class="flex flex-col items-center justify-center relative w-full h-full animate-pulse">
+                    <span class="text-3xl filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)] z-10">${stats.icon}</span>
+                    <!-- Health Bar -->
+                    <div class="absolute bottom-1 left-2 right-2 h-1 bg-slate-950 rounded-full overflow-hidden">
+                        <div id="hp-bar-${row}-${col}" class="bg-emerald-500 h-full" style="width: 100%"></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Periodic Feros behavior (shooting / sun generation)
+        function plantActionLogic() {
+            const now = Date.now();
+            grid.forEach(cell => {
+                if (!cell.plant) return;
+                
+                const type = cell.plant.type;
+                
+                if (type === 'tambah') {
+                    // Generate energy every 10 seconds
+                    if (now - cell.plant.lastFired > 10000) {
+                        cell.plant.lastFired = now;
+                        spawnSunOnPlant(cell.row, cell.col);
+                    }
+                } else if (type === 'kurang') {
+                    // Shoot slows projectiles if zombie in active lane
+                    const stats = plantStats.kurang;
+                    if (now - cell.plant.lastFired > stats.rate) {
+                        if (isZombieInRow(cell.row)) {
+                            cell.plant.lastFired = now;
+                            shootProjectile(cell.row, cell.col, 'slow');
+                        }
+                    }
+                } else if (type === 'kali') {
+                    // Shoot high damage fast projectile
+                    const stats = plantStats.kali;
+                    if (now - cell.plant.lastFired > stats.rate) {
+                        if (isZombieInRow(cell.row)) {
+                            cell.plant.lastFired = now;
+                            shootProjectile(cell.row, cell.col, 'fast');
+                        }
+                    }
+                }
+            });
+        }
+
+        function isZombieInRow(row) {
+            return zombies.some(z => z.row === row && z.x > 0 && z.x < 100);
+        }
+
+        function shootProjectile(row, col, bulletType) {
+            playSound('shoot');
+            // Column coordinate translated to percentage position
+            // Col 0 ~ Col 8. Let's place it at center of that column grid
+            const initialX = ((col + 0.5) / colCount) * 100;
+            projectiles.push({
+                row: row,
+                x: initialX,
+                type: bulletType,
+                speed: bulletType === 'fast' ? 1.5 : 0.8,
+                damage: bulletType === 'fast' ? 35 : 15
+            });
+        }
+
+        // Generate Energy Suns
+        function spawnSunOnPlant(row, col) {
+            const x = ((col + 0.5) / colCount) * 100;
+            const y = 20 + (row * 16); // estimated row offset position
+            suns.push({
+                id: Math.random().toString(36).substr(2, 9),
+                x: x,
+                y: y - 5,
+                targetY: y + 10,
+                isFloating: false,
+                createdAt: Date.now()
+            });
+        }
+
+        function spawnSkySun() {
+            if (!isPlaying) return;
+            const x = 10 + Math.random() * 80;
+            suns.push({
+                id: Math.random().toString(36).substr(2, 9),
+                x: x,
+                y: -10,
+                targetY: 20 + Math.random() * 50,
+                isFloating: true,
+                createdAt: Date.now()
+            });
+        }
+
+        function collectSun(sunId) {
+            const sunIndex = suns.findIndex(s => s.id === sunId);
+            if (sunIndex !== -1) {
+                playSound('sun');
+                suns.splice(sunIndex, 1);
+                mathPoints += 50;
+                updateHUD();
+                createMathPointFloatingEffect();
+            }
+        }
+
+        function createMathPointFloatingEffect() {
+            // Little sparkle animation inside HUD
+            const pts = document.getElementById('math-points');
+            pts.classList.add('scale-125', 'text-yellow-300');
+            setTimeout(() => {
+                pts.classList.remove('scale-125', 'text-yellow-300');
+            }, 300);
+        }
+
+        function updateSuns() {
+            const now = Date.now();
+            suns.forEach(sun => {
+                // Falling physics
+                if (sun.y < sun.targetY) {
+                    sun.y += 0.5;
+                }
+            });
+            // Auto expire after 10 seconds if not collected
+            suns = suns.filter(sun => now - sun.createdAt < 10000);
+        }
+
+        // Zombie generator math questions helper
+        function generateMathProblem(diff) {
+            let num1, num2, operator, answer;
+            
+            if (diff === 'easy') {
+                operator = Math.random() > 0.5 ? '+' : '-';
+                if (operator === '+') {
+                    num1 = Math.floor(Math.random() * 12) + 1;
+                    num2 = Math.floor(Math.random() * 12) + 1;
+                    answer = num1 + num2;
+                } else {
+                    num1 = Math.floor(Math.random() * 15) + 6;
+                    num2 = Math.floor(Math.random() * num1);
+                    answer = num1 - num2;
+                }
+            } else if (diff === 'medium') {
+                operator = Math.random() > 0.6 ? '×' : '+';
+                if (operator === '×') {
+                    num1 = Math.floor(Math.random() * 9) + 2;
+                    num2 = Math.floor(Math.random() * 10) + 1;
+                    answer = num1 * num2;
+                } else {
+                    num1 = Math.floor(Math.random() * 40) + 10;
+                    num2 = Math.floor(Math.random() * 40) + 10;
+                    answer = num1 + num2;
+                }
+            } else { // Hard (Logic / Pre-Algebra equations)
+                // Represents: x + A = B or x - A = B find x
+                const types = ['equation', 'multiply-logic'];
+                const selectedType = types[Math.floor(Math.random() * types.length)];
+                
+                if (selectedType === 'equation') {
+                    const secretVal = Math.floor(Math.random() * 15) + 5; // this is the target answer (X)
+                    const offset = Math.floor(Math.random() * 12) + 3;
+                    const op = Math.random() > 0.5 ? '+' : '-';
+                    if (op === '+') {
+                        // x + offset = target
+                        const result = secretVal + offset;
+                        return { question: `x + ${offset} = ${result}`, answer: secretVal };
+                    } else {
+                        // x - offset = target
+                        const result = secretVal - offset;
+                        return { question: `x - ${offset} = ${result}`, answer: secretVal };
+                    }
+                } else {
+                    num1 = Math.floor(Math.random() * 12) + 3;
+                    num2 = Math.floor(Math.random() * 8) + 2;
+                    answer = num1 * num2;
+                    return { question: `${num1} × ${num2}`, answer: answer };
+                }
+            }
+
+            return {
+                question: `${num1} ${operator} ${num2}`,
+                answer: answer
+            };
+        }
+
+        function spawnSingleZombie() {
+            const randomRow = Math.floor(Math.random() * rowCount);
+            
+            // Random Zombie Types
+            const types = ['Siswa Malas', 'Dosen Killer', 'Rektor Purba'];
+            const chosenType = types[Math.floor(Math.random() * (wave > 2 ? 3 : 2))];
+            
+            let hp = 100 + (wave * 20);
+            let speed = 0.05 + Math.random() * 0.04;
+            let emoji = '🧟';
+            let colorClass = 'text-green-400';
+
+            if (chosenType === 'Dosen Killer') {
+                hp = 140 + (wave * 25);
+                speed = 0.08 + Math.random() * 0.03;
+                emoji = '🧛‍♂️';
+                colorClass = 'text-purple-400';
+            } else if (chosenType === 'Rektor Purba') {
+                hp = 250 + (wave * 40);
+                speed = 0.03;
+                emoji = '👹';
+                colorClass = 'text-red-400';
+            }
+
+            const problem = generateMathProblem(difficulty);
+
+            zombies.push({
+                id: Math.random().toString(36).substr(2, 9),
+                row: randomRow,
+                x: 100, // right edge
+                maxHp: hp,
+                hp: hp,
+                speed: speed,
+                emoji: emoji,
+                colorClass: colorClass,
+                type: chosenType,
+                question: problem.question,
+                answer: problem.answer,
+                isEating: false,
+                slowedDuration: 0
+            });
+        }
+
+        function spawnZombieWave() {
+            if (!isPlaying) return;
+            wave++;
+            updateHUD();
+
+            // Spawn waves size relative to wave count
+            const count = Math.min(2 + Math.floor(wave / 2), 6);
+            for (let i = 0; i < count; i++) {
+                setTimeout(() => {
+                    if (isPlaying) spawnSingleZombie();
+                }, i * 1500);
+            }
+        }
+
+        // Mathematical Combat Answer validation
+        function submitMathAnswer() {
+            const inputVal = parseInt(document.getElementById('math-input').value);
+            if (isNaN(inputVal)) return;
+
+            // Look for matching zombie target
+            if (targetZombie) {
+                if (targetZombie.answer === inputVal) {
+                    playSound('correct');
+                    triggerLogicStrike(targetZombie);
+                    targetZombie.hp -= 150; // Mass damage for right math answer
+                    
+                    // Add Score
+                    score += 50;
+                    updateHUD();
+
+                    if (targetZombie.hp <= 0) {
+                        eliminateZombie(targetZombie.id);
+                    } else {
+                        // Change math problem on survivor
+                        const nextProb = generateMathProblem(difficulty);
+                        targetZombie.question = nextProb.question;
+                        targetZombie.answer = nextProb.answer;
+                    }
+                } else {
+                    playSound('wrong');
+                    shakeInput();
+                }
+            }
+            
+            document.getElementById('math-input').value = '';
+            document.getElementById('math-input').focus();
+        }
+
+        // Trigger on click Enter inside math input
+        document.getElementById('math-input').addEventListener('keypress', function(event) {
+            if (event.key === 'Enter') {
+                submitMathAnswer();
+            }
+        });
+
+        function shakeInput() {
+            const input = document.getElementById('math-input');
+            input.classList.add('border-red-500', 'animate-bounce');
+            setTimeout(() => {
+                input.classList.remove('border-red-500', 'animate-bounce');
+            }, 500);
+        }
+
+        function triggerLogicStrike(zombie) {
+            // Record a math strike visualization beam
+            logicFires.push({
+                id: Math.random().toString(36).substr(2, 9),
+                row: zombie.row,
+                startX: 10,
+                endX: zombie.x,
+                opacity: 1
+            });
+        }
+
+        function eliminateZombie(zombieId) {
+            playSound('zombie_die');
+            const idx = zombies.findIndex(z => z.id === zombieId);
+            if (idx !== -1) {
+                zombies.splice(idx, 1);
+                score += 100;
+                updateHUD();
+                targetZombie = null;
+            }
+        }
+
+        function autoLockTargetZombie() {
+            if (zombies.length === 0) {
+                targetZombie = null;
+                document.getElementById('current-problem-display').innerHTML = "Menunggu zombie...";
+                document.getElementById('target-info-tag').innerHTML = "Tidak ada zombie";
+                return;
+            }
+
+            // Find closest zombie on the pitch
+            let closest = null;
+            let minX = 101;
+            zombies.forEach(z => {
+                if (z.x < minX && z.x > 0) {
+                    minX = z.x;
+                    closest = z;
+                }
+            });
+
+            targetZombie = closest;
+
+            if (targetZombie) {
+                document.getElementById('current-problem-display').innerHTML = `
+                    <span class="text-yellow-400 font-bold">${targetZombie.type}</span>: 
+                    <span class="bg-indigo-900 border border-indigo-400 px-2 py-0.5 rounded font-mono text-xl text-white ml-2 animate-pulse">${targetZombie.question}</span>
+                `;
+                document.getElementById('target-info-tag').innerHTML = `Lajur ${targetZombie.row + 1} (${Math.round(targetZombie.x)}%)`;
+            }
+        }
+
+        function updateZombies() {
+            zombies.forEach(zombie => {
+                // If slowed active
+                if (zombie.slowedDuration > 0) {
+                    zombie.slowedDuration--;
+                }
+
+                // Path movement speed divider logic
+                const actualSpeed = zombie.slowedDuration > 0 ? zombie.speed * 0.5 : zombie.speed;
+
+                // Collision Check with Feros plant in the grid cell
+                const colOfZombie = Math.floor((zombie.x / 100) * colCount);
+                const gridCell = grid.find(g => g.row === zombie.row && g.col === colOfZombie);
+
+                if (gridCell && gridCell.plant) {
+                    zombie.isEating = true;
+                    // Apply continuous bite damage to plant
+                    gridCell.plant.hp -= 1; // standard bite tick
+                    
+                    // Update Health Bar in UI directly
+                    const hpBar = document.getElementById(`hp-bar-${gridCell.row}-${gridCell.col}`);
+                    if (hpBar) {
+                        const percent = Math.max(0, (gridCell.plant.hp / plantStats[gridCell.plant.type].hp) * 100);
+                        hpBar.style.width = `${percent}%`;
+                        if (percent < 40) hpBar.className = "bg-rose-500 h-full";
+                    }
+
+                    if (gridCell.plant.hp <= 0) {
+                        playSound('zombie_die');
+                        gridCell.plant = null;
+                        document.getElementById(`cell-${gridCell.row}-${gridCell.col}`).innerHTML = '';
+                        zombie.isEating = false;
+                    }
+                } else {
+                    zombie.isEating = false;
+                }
+
+                if (!zombie.isEating) {
+                    zombie.x -= actualSpeed;
+                }
+
+                // Check Game Over Condition
+                if (zombie.x <= 0.5) {
+                    endGame(false);
+                }
+            });
+        }
+
+        function updateProjectiles() {
+            projectiles.forEach((proj, idx) => {
+                proj.x += proj.speed;
+
+                // Collide with closest zombie on the same row
+                const hitZombie = zombies.find(z => z.row === proj.row && Math.abs(z.x - proj.x) < 3);
+                if (hitZombie) {
+                    hitZombie.hp -= proj.damage;
+                    if (proj.type === 'slow') {
+                        hitZombie.slowedDuration = 60; // 6 seconds slow status
+                    }
+                    projectiles.splice(idx, 1);
+
+                    if (hitZombie.hp <= 0) {
+                        eliminateZombie(hitZombie.id);
+                    }
+                }
+            });
+
+            // Out of bounds cleanup
+            projectiles = projectiles.filter(p => p.x < 100);
+        }
+
+        // Draw Interactive Elements on Overlays
+        function drawOverlaySprites() {
+            const container = document.getElementById('sprites-overlay');
+            container.innerHTML = '';
+
+            // Draw Projectiles
+            projectiles.forEach(proj => {
+                const el = document.createElement('div');
+                const bulletIcon = proj.type === 'slow' ? '❄️' : '🔥';
+                const rowOffsetPercent = (proj.row * 20) + 10; // calculated position centering row
+                el.className = 'absolute text-sm transition-all duration-75';
+                el.style.left = `${proj.x}%`;
+                el.style.top = `calc(${rowOffsetPercent}% - 8px)`;
+                el.innerHTML = bulletIcon;
+                container.appendChild(el);
+            });
+
+            // Draw Zombies
+            zombies.forEach(zombie => {
+                const el = document.createElement('div');
+                const rowOffsetPercent = (zombie.row * 20) + 10;
+                const hpPercent = (zombie.hp / zombie.maxHp) * 100;
+                
+                el.className = 'absolute flex flex-col items-center pointer-events-none transition-all duration-75';
+                el.style.left = `${zombie.x}%`;
+                el.style.top = `calc(${rowOffsetPercent}% - 28px)`;
+                el.style.transform = 'translateX(-50%)';
+                
+                el.innerHTML = `
+                    <div class="relative flex flex-col items-center">
+                        <!-- Math board above head -->
+                        <span class="bg-slate-900/90 border border-indigo-400 text-[10px] font-mono font-bold px-1 py-0.5 rounded text-indigo-200 mb-1 leading-none shadow shadow-indigo-500/20">
+                            ${zombie.question}
+                        </span>
+                        <!-- Zombie emoji sprite with damage pulse action -->
+                        <span class="text-3xl filter drop-shadow-[0_4px_6px_rgba(0,0,0,0.6)] ${zombie.isEating ? 'animate-bounce' : ''}">
+                            ${zombie.emoji}
+                        </span>
+                        <!-- Status Slow overlay -->
+                        ${zombie.slowedDuration > 0 ? '<span class="absolute right-0 bottom-1 text-xs">❄️</span>' : ''}
+                        
+                        <!-- Health line -->
+                        <div class="w-8 h-1 bg-slate-950 rounded-full overflow-hidden mt-1">
+                            <div class="bg-red-500 h-full" style="width: ${hpPercent}%"></div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(el);
+            });
+
+            // Draw Sun collection nodes
+            const energyContainer = document.getElementById('energy-overlay');
+            energyContainer.innerHTML = '';
+            suns.forEach(sun => {
+                const el = document.createElement('div');
+                el.className = 'absolute w-10 h-10 bg-yellow-400/20 border-2 border-yellow-300 rounded-full flex items-center justify-center cursor-pointer pointer-events-auto hover:scale-115 transition animate-pulse shadow-lg shadow-yellow-500/40';
+                el.style.left = `${sun.x}%`;
+                el.style.top = `${sun.y}%`;
+                el.setAttribute('onclick', `collectSun('${sun.id}')`);
+                el.innerHTML = `<span class="text-lg">💡</span>`;
+                energyContainer.appendChild(el);
+            });
+
+            // Draw Super Math Lasers
+            logicFires.forEach((beam, idx) => {
+                const el = document.createElement('div');
+                const rowOffsetPercent = (beam.row * 20) + 10;
+                el.className = 'absolute bg-gradient-to-r from-cyan-500 to-indigo-500 border border-white/50 h-1 transition-all duration-100 shadow-lg shadow-cyan-500/50';
+                el.style.left = `${beam.startX}%`;
+                el.style.top = `calc(${rowOffsetPercent}% - 1px)`;
+                el.style.width = `${beam.endX - beam.startX}%`;
+                el.style.opacity = beam.opacity;
+                container.appendChild(el);
+
+                // Fade out beam
+                beam.opacity -= 0.15;
+                if (beam.opacity <= 0) {
+                    logicFires.splice(idx, 1);
+                }
+            });
+        }
+
+        // End Gameplay Session
+        function endGame(isWin) {
+            isPlaying = false;
+            clearInterval(gameInterval);
+            clearInterval(spawnInterval);
+            clearInterval(sunInterval);
+            playSound('gameover');
+
+            const modal = document.getElementById('game-over-modal');
+            const title = document.getElementById('modal-title');
+            const desc = document.getElementById('modal-desc');
+            const scoreDisplay = document.getElementById('modal-score');
+            const waveDisplay = document.getElementById('modal-wave');
+            const emoji = document.getElementById('modal-emoji');
+
+            scoreDisplay.textContent = score;
+            waveDisplay.textContent = wave;
+
+            if (isWin) {
+                emoji.textContent = '🏆';
+                title.textContent = 'KOTA DISELAMATKAN!';
+                title.className = 'font-game text-3xl text-emerald-400 mt-4';
+                desc.textContent = 'Feroses berhasil menumpas semua zombie. Masa depan dunia akademis telah terselamatkan!';
+            } else {
+                emoji.textContent = '💀';
+                title.textContent = 'KOTA HANCUR!';
+                title.className = 'font-game text-3xl text-red-500 mt-4';
+                desc.textContent = 'Feroses telah ditaklukkan oleh barisan zombie malas. Masa depan sekolah di ujung tanduk!';
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function restartGame() {
+            document.getElementById('game-over-modal').classList.add('hidden');
+            startGame();
+        }
+
+        function backToMenu() {
+            document.getElementById('game-over-modal').classList.add('hidden');
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('start-screen').classList.remove('hidden');
+            stopMusic();
+        }
+
+        function openTutorial() {
+            playSound('click');
+            document.getElementById('tutorial-modal').classList.remove('hidden');
+        }
+
+        function closeTutorial() {
+            playSound('click');
+            document.getElementById('tutorial-modal').classList.add('hidden');
+        }
+
+        // Ambient Synth Background Music loop controller
+        function startMusic() {
+            if (musicPlaying) return;
+            try {
+                bgOscillator = audioCtx.createOscillator();
+                bgGain = audioCtx.createGain();
+                
+                bgOscillator.type = 'triangle';
+                bgOscillator.frequency.setValueAtTime(120, audioCtx.currentTime); // Low baseline note
+
+                // Simple continuous LFO sound effect modulation
+                bgGain.gain.setValueAtTime(0.02, audioCtx.currentTime);
+
+                bgOscillator.connect(bgGain);
+                bgGain.connect(audioCtx.destination);
+                
+                bgOscillator.start();
+                musicPlaying = true;
+                document.getElementById('music-status').textContent = 'ON';
+            } catch(e) {
+                console.warn("AudioContext failed to boot directly", e);
+            }
+        }
+
+        function stopMusic() {
+            if (bgOscillator) {
+                bgOscillator.stop();
+                bgOscillator.disconnect();
+                bgOscillator = null;
+            }
+            musicPlaying = false;
+            document.getElementById('music-status').textContent = 'OFF';
+        }
+
+        function toggleMusic() {
+            playSound('click');
+            if (musicPlaying) {
+                stopMusic();
+            } else {
+                startMusic();
+            }
+        }
+
+        // Initial setup seed UI focus
+        selectSeed('tambah');
+    </script>
+</body>
+</html>
